@@ -1,0 +1,14 @@
+# Perfil de desenvolvimento: além das migrações, carrega os dados de demonstração
+# (db/dev/R__dados_demonstracao.sql). Ative com SPRING_PROFILES_ACTIVE=dev
+# ou --spring.profiles.active=dev. Em produção, não ative este perfil.
+#
+# O perfil dev usa um banco separado: agenda_sa_demo (troque com DB_NAME_DEMO).
+# Um banco que recebeu a demonstração só sobe com o perfil dev, porque o Flyway
+# passa a exigir o script dela; por isso ela não entra no banco de sempre (DB_NAME).
+# Crie o banco uma vez: CREATE DATABASE agenda_sa_demo;
+# Para renovar as datas das consultas, apague e crie o banco de novo.
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME_DEMO:agenda_sa_demo}
+  flyway:
+    locations: classpath:db/migration,classpath:db/dev
