@@ -1,7 +1,7 @@
 package com.agendaSa.shared.enums;
 
 public enum Perfil {
-    ADMINISTRADOR,
+    ADMIN,
     PACIENTE,
     MEDICO,
     RECEPCIONISTA

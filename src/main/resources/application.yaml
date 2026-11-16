@@ -22,3 +22,9 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:dnJZP3VjYLuCDrHMV4SN4DGnRtW7QC2m8TsZkIBoPew=}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:4173}

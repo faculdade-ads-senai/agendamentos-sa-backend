@@ -1,8 +1,9 @@
 # API de usuários — v1
 
 Base: `/api/v1/usuarios`. Usa a tabela `usuario`, criada pela migração V1.
-A migração V2 converte `ADMIN` existente em `ADMINISTRADOR` e passa a aceitar
-`ADMINISTRADOR`, `PACIENTE`, `MEDICO` e `RECEPCIONISTA`.
+A migração V2 ampliou os perfis usando `ADMINISTRADOR`; a V3 converte esse valor
+para `ADMIN`. Os perfis atuais são `ADMIN`, `PACIENTE`, `MEDICO` e `RECEPCIONISTA`.
+Todas as operações desta API exigem JWT válido de um usuário ativo com perfil `ADMIN`.
 
 | Método | Caminho | Resultado |
 | --- | --- | --- |
@@ -75,10 +76,10 @@ A exclusão lógica preserva os relacionamentos existentes no banco.
 
 ## Autenticação
 
-A configuração padrão do Spring Security permanece ativa: é necessário autenticar
-as requisições e enviar token CSRF nas operações de escrita. Os usuários desta tabela
-ainda não são usados para login; autenticação por banco e autorização por perfil
-ficam fora deste CRUD.
+Autentique em `POST /api/v1/auth/login` e envie `Authorization: Bearer <token>`.
+Não é necessário token CSRF. Requisições anônimas recebem 401; usuários sem perfil
+`ADMIN` recebem 403. Não existe cadastro público. Veja [AUTENTICACAO.md](AUTENTICACAO.md)
+para configuração do JWT, administrador inicial e integração com o frontend.
 
 ## Testes
 
