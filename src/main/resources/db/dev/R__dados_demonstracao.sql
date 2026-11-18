@@ -3,6 +3,8 @@
 -- Só roda com o perfil dev (application-dev.yaml inclui classpath:db/dev).
 -- Pode rodar de novo sem duplicar: cada inserção confere se o registro já existe.
 -- Senha de todos os usuários de demonstração: Demo@1234 (hash BCrypt abaixo).
+-- A senha só serve para o login de teste do perfil dev; fora dele o login é pelo Google
+-- (V4). Os e-mails são fictícios (example.com) e não têm conta Google.
 -- As datas são relativas à semana em que o script roda, no fuso America/Sao_Paulo:
 -- há consultas futuras (próxima semana) e passadas (semana anterior).
 
@@ -14,7 +16,13 @@ VALUES
     ('Ana Paciente', 'ana.demo@example.com',
      '$2a$10$cvouiovzipbsB8DmGTKlHergSEhzAiMke9Q2cUhfKsEleAYntncuK', 'PACIENTE'),
     ('Bruno Paciente', 'bruno.demo@example.com',
-     '$2a$10$cvouiovzipbsB8DmGTKlHergSEhzAiMke9Q2cUhfKsEleAYntncuK', 'PACIENTE')
+     '$2a$10$cvouiovzipbsB8DmGTKlHergSEhzAiMke9Q2cUhfKsEleAYntncuK', 'PACIENTE'),
+    ('Dra. Carla Souza', 'carla.demo@example.com',
+     '$2a$10$cvouiovzipbsB8DmGTKlHergSEhzAiMke9Q2cUhfKsEleAYntncuK', 'MEDICO'),
+    ('Dr. Diego Lima', 'diego.demo@example.com',
+     '$2a$10$cvouiovzipbsB8DmGTKlHergSEhzAiMke9Q2cUhfKsEleAYntncuK', 'MEDICO'),
+    ('Dra. Elisa Rocha', 'elisa.demo@example.com',
+     '$2a$10$cvouiovzipbsB8DmGTKlHergSEhzAiMke9Q2cUhfKsEleAYntncuK', 'MEDICO')
 ON CONFLICT ((lower(email))) DO NOTHING;
 
 -- Médicos -------------------------------------------------------------------
@@ -24,6 +32,15 @@ VALUES
     ('Dr. Diego Lima', 'DEMO-1002', 'SC', 'Cardiologia'),
     ('Dra. Elisa Rocha', 'DEMO-1003', 'SC', 'Dermatologia')
 ON CONFLICT ON CONSTRAINT uk_medico_crm_uf DO NOTHING;
+
+-- Cada médico de demonstração entra com o próprio usuário (perfil MEDICO, V4).
+UPDATE medico m
+   SET usuario_id = u.id
+  FROM (VALUES ('DEMO-1001', 'carla.demo@example.com'),
+               ('DEMO-1002', 'diego.demo@example.com'),
+               ('DEMO-1003', 'elisa.demo@example.com')) AS v (crm, email)
+  JOIN usuario u ON lower(u.email) = v.email
+ WHERE m.crm = v.crm AND m.uf_crm = 'SC' AND m.usuario_id IS NULL;
 
 -- Agenda semanal (1 = segunda ... 7 = domingo) ------------------------------
 INSERT INTO agenda_medico (medico_id, dia_semana, hora_inicio, hora_fim, duracao_minutos)
@@ -37,9 +54,9 @@ FROM (VALUES
         ('DEMO-1001', 5, TIME '08:00', TIME '12:00', 30),
         ('DEMO-1002', 2, TIME '08:00', TIME '12:00', 40),
         ('DEMO-1002', 4, TIME '08:00', TIME '12:00', 40),
-        ('DEMO-1003', 1, TIME '14:00', TIME '18:00', 20),
-        ('DEMO-1003', 3, TIME '14:00', TIME '18:00', 20),
-        ('DEMO-1003', 5, TIME '14:00', TIME '18:00', 20)
+        ('DEMO-1003', 1, TIME '14:00', TIME '18:00', 30),
+        ('DEMO-1003', 3, TIME '14:00', TIME '18:00', 30),
+        ('DEMO-1003', 5, TIME '14:00', TIME '18:00', 30)
      ) AS j (crm, dia_semana, hora_inicio, hora_fim, duracao_minutos)
 JOIN medico m ON m.crm = j.crm AND m.uf_crm = 'SC'
 ON CONFLICT ON CONSTRAINT uk_agenda_janela DO NOTHING;
@@ -65,7 +82,7 @@ WITH dados (email, crm, dias, hora, minutos, status, motivo) AS (
     VALUES
         ('ana.demo@example.com',   'DEMO-1001',  7, TIME '09:00', 30, 'AGENDADA',  NULL),
         ('bruno.demo@example.com', 'DEMO-1002',  8, TIME '08:40', 40, 'AGENDADA',  NULL),
-        ('ana.demo@example.com',   'DEMO-1003', -7, TIME '14:00', 20, 'CONCLUIDA', NULL),
+        ('ana.demo@example.com',   'DEMO-1003', -7, TIME '14:00', 30, 'CONCLUIDA', NULL),
         ('bruno.demo@example.com', 'DEMO-1001', -6, TIME '10:00', 30, 'CANCELADA', 'Imprevisto no trabalho')
 ),
 resolvidos AS (
