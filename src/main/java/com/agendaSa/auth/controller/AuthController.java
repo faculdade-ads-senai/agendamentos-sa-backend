@@ -1,31 +1,32 @@
 package com.agendaSa.auth.controller;
 
-import com.agendaSa.auth.dto.LoginRequest;
-import com.agendaSa.auth.dto.LoginResponse;
-import com.agendaSa.auth.service.AuthService;
 import com.agendaSa.usuarios.dto.UsuarioResponse;
-import jakarta.validation.Valid;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import com.agendaSa.usuarios.repository.UsuarioRepository;
+import org.springframework.http.*;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
-    private final AuthService service;
-
-    public AuthController(AuthService service) {
-        this.service = service;
-    }
-
-    @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.login(request));
-    }
-
+    private final UsuarioRepository usuarios;
+    public AuthController(UsuarioRepository usuarios) { this.usuarios = usuarios; }
     @GetMapping("/me")
-    public ResponseEntity<UsuarioResponse> me(@AuthenticationPrincipal UsuarioResponse usuario) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(usuario);
+    public ResponseEntity<UsuarioResponse> me(Authentication authentication) {
+        OidcUser google = (OidcUser) authentication.getPrincipal();
+        var usuario = usuarios.findByGoogleSub(google.getSubject()).orElseThrow();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(UsuarioResponse.from(usuario));
+    }
+    @GetMapping("/status")
+    public ResponseEntity<Map<String, Boolean>> status(Authentication auth) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("autenticado", auth != null && auth.isAuthenticated()));
+    }
+    @GetMapping("/csrf")
+    public ResponseEntity<Map<String, String>> csrf(CsrfToken token) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(Map.of("headerName", token.getHeaderName(), "token", token.getToken()));
     }
 }

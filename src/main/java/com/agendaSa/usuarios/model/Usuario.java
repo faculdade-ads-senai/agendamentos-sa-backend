@@ -20,14 +20,38 @@ public class Usuario {
 
     private String email;
 
-    @Column(name = "senha_hash")
-    private String senha;
+    @Column(name = "google_id", unique = true, length = 255)
+    private String googleSub;
+
+    private boolean master;
+
+    @Column(name = "ativado_em")
+    private OffsetDateTime ativadoEm;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Perfil perfil;
 
     private boolean ativo;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore @Column(name = "cpf_criptografado") private String cpfCriptografado;
+    @com.fasterxml.jackson.annotation.JsonIgnore @Column(name = "cpf_indice", length = 64) private String cpfIndice;
+    @com.fasterxml.jackson.annotation.JsonIgnore @Column(name = "nascimento_criptografado") private String nascimentoCriptografado;
+    @com.fasterxml.jackson.annotation.JsonIgnore @Column(name = "telefone_criptografado") private String telefoneCriptografado;
+    @com.fasterxml.jackson.annotation.JsonIgnore @Column(name = "endereco_criptografado") private String enderecoCriptografado;
+
+    public String getCpfCriptografado() { return cpfCriptografado; }
+    public void setCpfCriptografado(String value) { cpfCriptografado = value; }
+    public String getCpfIndice() { return cpfIndice; }
+    public void setCpfIndice(String value) { cpfIndice = value; }
+    public String getNascimentoCriptografado() { return nascimentoCriptografado; }
+    public void setNascimentoCriptografado(String value) { nascimentoCriptografado = value; }
+    public String getTelefoneCriptografado() { return telefoneCriptografado; }
+    public void setTelefoneCriptografado(String value) { telefoneCriptografado = value; }
+    public String getEnderecoCriptografado() { return enderecoCriptografado; }
+    public void setEnderecoCriptografado(String value) { enderecoCriptografado = value; }
+    public boolean isCadastroCompleto() { return cpfCriptografado != null && cpfIndice != null && nascimentoCriptografado != null; }
+
 
     @Generated(event = EventType.INSERT)
     @Column(name = "criado_em", nullable = false, insertable = false, updatable = false)
@@ -93,11 +117,11 @@ public class Usuario {
         this.perfil = perfil;
     }
 
-    public String getSenha() {
-        return senha;
-    }
-
-    public void setSenha(String senha) {
-        this.senha = senha;
-    }
+    public String getGoogleSub() { return googleSub; }
+    public void setGoogleSub(String googleSub) { this.googleSub = googleSub; }
+    public boolean isMaster() { return master; }
+    public void setMaster(boolean master) { this.master = master; }
+    public OffsetDateTime getAtivadoEm() { return ativadoEm; }
+    public void setAtivadoEm(OffsetDateTime ativadoEm) { this.ativadoEm = ativadoEm; }
+    public String getStatusCadastro() { return ativadoEm == null ? "PENDENTE" : "ATIVADO"; }
 }

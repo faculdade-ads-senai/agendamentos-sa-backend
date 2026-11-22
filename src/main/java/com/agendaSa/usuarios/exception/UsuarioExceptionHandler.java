@@ -18,6 +18,17 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class UsuarioExceptionHandler extends ResponseEntityExceptionHandler {
+    @ExceptionHandler(com.agendaSa.shared.crypto.DadosProtegidosException.class)
+    public ProblemDetail dadosProtegidos() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Nao foi possivel acessar os dados protegidos.");
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(org.springframework.http.converter.HttpMessageNotReadableException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        return handleExceptionInternal(ex, ProblemDetail.forStatusAndDetail(status, "Corpo da requisicao invalido ou campo nao permitido."), headers, status, request);
+    }
+
     @ExceptionHandler(UsuarioNaoEncontradoException.class)
     public ProblemDetail naoEncontrado(UsuarioNaoEncontradoException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());

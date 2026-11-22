@@ -7,8 +7,7 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\demo-local.ps1 -Parar   para tudo
 #
 # Painel: http://localhost:5173   API: http://localhost:8080
-# Usuarios (senha Demo@1234): admin.demo@example.com (ADMIN), ana.demo@example.com e
-# bruno.demo@example.com (PACIENTE).
+# Login exclusivo Google: configure GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET e MASTER_EMAIL antes de executar.
 #
 # Na primeira vez baixa o PostgreSQL (cerca de 390 MB) para %LOCALAPPDATA%\agenda-sa-postgres.
 # Ele usa a porta 5433, para nao bater com um PostgreSQL que voce ja tenha na 5432, e so aceita
@@ -93,6 +92,7 @@ if (-not $existe) { & "$bin\psql.exe" -h localhost -p $Porta -U postgres -X -q -
 "PostgreSQL pronto na porta $Porta (banco agenda_sa_demo)."
 
 # 3. Backend (perfil dev) e painel
+$env:SESSION_COOKIE_SECURE = 'false'
 $env:SPRING_PROFILES_ACTIVE = 'dev'
 $env:DB_HOST = 'localhost'; $env:DB_PORT = "$Porta"; $env:DB_NAME_DEMO = 'agenda_sa_demo'
 $env:DB_USERNAME = 'postgres'; $env:DB_PASSWORD = 'postgres'
@@ -136,5 +136,5 @@ foreach ($i in 1..150) {
 }
 if (-not $ok) { 'O backend nao subiu. Veja a janela "Agenda SA - backend" (ou backend-erro.log com -SemJanela).'; return }
 if ($temPainel) { 'Pronto: abra http://localhost:5173' } else { 'Pronto: API em http://localhost:8080' }
-'Entre com admin.demo@example.com e a senha Demo@1234.'
+'Entre com a conta Google configurada em MASTER_EMAIL.'
 'Para parar: rode o mesmo comando com -Parar.'

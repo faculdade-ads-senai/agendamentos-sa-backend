@@ -2,27 +2,24 @@
 --
 -- Só roda com o perfil dev (application-dev.yaml inclui classpath:db/dev).
 -- Pode rodar de novo sem duplicar: cada inserção confere se o registro já existe.
--- Senha de todos os usuários de demonstração: Demo@1234 (hash BCrypt abaixo).
--- A senha só serve para o login de teste do perfil dev; fora dele o login é pelo Google
--- (V4). Os e-mails são fictícios (example.com) e não têm conta Google.
 -- As datas são relativas à semana em que o script roda, no fuso America/Sao_Paulo:
 -- há consultas futuras (próxima semana) e passadas (semana anterior).
 
 -- Usuários ------------------------------------------------------------------
-INSERT INTO usuario (nome, email, senha_hash, perfil)
+INSERT INTO usuario (nome, email, perfil)
 VALUES
     ('Administrador Demo', 'admin.demo@example.com',
-     '$2a$10$cvouiovzipbsB8DmGTKlHergSEhzAiMke9Q2cUhfKsEleAYntncuK', 'ADMIN'),
+     'ADMIN'),
     ('Ana Paciente', 'ana.demo@example.com',
-     '$2a$10$cvouiovzipbsB8DmGTKlHergSEhzAiMke9Q2cUhfKsEleAYntncuK', 'PACIENTE'),
+     'PACIENTE'),
     ('Bruno Paciente', 'bruno.demo@example.com',
-     '$2a$10$cvouiovzipbsB8DmGTKlHergSEhzAiMke9Q2cUhfKsEleAYntncuK', 'PACIENTE'),
+     'PACIENTE'),
     ('Dra. Carla Souza', 'carla.demo@example.com',
-     '$2a$10$cvouiovzipbsB8DmGTKlHergSEhzAiMke9Q2cUhfKsEleAYntncuK', 'MEDICO'),
+     'MEDICO'),
     ('Dr. Diego Lima', 'diego.demo@example.com',
-     '$2a$10$cvouiovzipbsB8DmGTKlHergSEhzAiMke9Q2cUhfKsEleAYntncuK', 'MEDICO'),
+     'MEDICO'),
     ('Dra. Elisa Rocha', 'elisa.demo@example.com',
-     '$2a$10$cvouiovzipbsB8DmGTKlHergSEhzAiMke9Q2cUhfKsEleAYntncuK', 'MEDICO')
+     'MEDICO')
 ON CONFLICT ((lower(email))) DO NOTHING;
 
 -- Médicos -------------------------------------------------------------------
