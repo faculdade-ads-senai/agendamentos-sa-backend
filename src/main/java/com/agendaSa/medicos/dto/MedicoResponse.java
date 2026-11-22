@@ -1,11 +1,7 @@
 package com.agendaSa.medicos.dto;
 
-public record MedicoResponse(
-        Long id,
-        Long usuarioId,
-        String nome,
-        String crm,
-        String ufCrm,
-        String especialidade,
-        boolean ativo) {
+import java.time.OffsetDateTime;
+
+public record MedicoResponse(Long id, String nome, String email, String crm, String ufCrm,
+        String especialidade, boolean ativo, OffsetDateTime criadoEm, OffsetDateTime atualizadoEm) {
 }

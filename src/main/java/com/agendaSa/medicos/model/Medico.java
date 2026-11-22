@@ -1,9 +1,11 @@
-package com.agendaSa.medicos.entity;
+package com.agendaSa.medicos.model;
 
 import com.agendaSa.usuarios.model.Usuario;
 import jakarta.persistence.*;
 
 import org.hibernate.annotations.Generated;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.hibernate.generator.EventType;
 import java.time.OffsetDateTime;
 
@@ -16,12 +18,19 @@ public class Medico {
     private Long id;
 
     @OneToOne
-    @JoinColumn(name = "usuario_id", nullable = false, unique = true)
+    @JoinColumn(name = "usuario_id", unique = true)
     private Usuario usuario;
+
+    @Column(nullable = false, length = 120)
+    private String nome;
+
+    public String getNome() { return nome; }
+    public void setNome(String nome) { this.nome = nome; }
 
     @Column(name = "crm", nullable = false, length = 20)
     private String crm;
 
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "uf_crm", nullable = false, length = 2)
     private String ufCrm;
 

@@ -1,137 +1,157 @@
 package com.agendaSa.medicos.service;
 
-import com.agendaSa.medicos.dto.AtualizarMedicoRequest;
-import com.agendaSa.medicos.dto.MedicoRequest;
-import com.agendaSa.medicos.dto.MedicoResponse;
-import com.agendaSa.medicos.entity.Medico;
+import com.agendaSa.medicos.dto.*;
+import com.agendaSa.medicos.model.Medico;
 import com.agendaSa.medicos.exception.MedicoNaoEncontradoException;
 import com.agendaSa.medicos.repository.MedicoRepository;
 import com.agendaSa.shared.enums.Perfil;
 import com.agendaSa.usuarios.model.Usuario;
 import com.agendaSa.usuarios.repository.UsuarioRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.validation.Valid;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.*;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.Locale;
 
 @Service
+@Validated
 public class MedicoService {
     private final MedicoRepository medicoRepository;
     private final UsuarioRepository usuarioRepository;
+    private final EntityManager entityManager;
 
-    public MedicoService(MedicoRepository medicoRepository, UsuarioRepository usuarioRepository) {
+    public MedicoService(MedicoRepository medicoRepository, UsuarioRepository usuarioRepository,
+            EntityManager entityManager) {
         this.medicoRepository = medicoRepository;
         this.usuarioRepository = usuarioRepository;
+        this.entityManager = entityManager;
     }
 
     @Transactional
-    public MedicoResponse cadastrar(MedicoRequest medicoRequest) {
-        Usuario usuario = usuarioRepository.findById(medicoRequest.usuarioId())
-                .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado"));
-
-        if (medicoRepository.existsByUsuario_Id(medicoRequest.usuarioId())) {
-            throw new IllegalArgumentException("Usuário já possui cadastro de médico");
+    public MedicoResponse cadastrar(@Valid MedicoRequest request) {
+        if (usuarioRepository.existsByEmailIgnoreCase(request.email())) {
+            throw conflito("E-mail já cadastrado");
         }
-
-        if (usuario.getPerfil() != Perfil.MEDICO) {
-            throw new IllegalArgumentException("Usuário deve possuir perfil de médico");
+        if (medicoRepository.existsByCrmAndUfCrm(request.crm(), request.ufCrm())) {
+            throw conflito("CRM já cadastrado nesta UF");
         }
-
-        if (!usuario.isAtivo()) {
-            throw new IllegalArgumentException("Usuário está inativo");
-        }
-
-        String crm = medicoRequest.crm().strip();
-        String ufCrm = medicoRequest.ufCrm().strip().toUpperCase(Locale.ROOT);
-
-        boolean crmJaCadastrado = medicoRepository.existsByCrmAndUfCrm(crm, ufCrm);
-        if (crmJaCadastrado) {
-            throw new IllegalArgumentException("CRM já cadastrado nesta UF");
-        }
+        Usuario usuario = new Usuario();
+        usuario.setNome(request.nome());
+        usuario.setEmail(request.email());
+        usuario.setPerfil(Perfil.MEDICO);
+        usuario.setAtivo(true);
 
         Medico medico = new Medico();
-        medico.setUsuario(usuario);
-        medico.setCrm(crm);
-        medico.setUfCrm(ufCrm);
-        medico.setEspecialidade(medicoRequest.especialidade().strip());
-
-        Medico medicoSalvo = medicoRepository.save(medico);
-
-        return paraResponse(medicoSalvo);
+        medico.setNome(request.nome());
+        medico.setCrm(request.crm());
+        medico.setUfCrm(request.ufCrm());
+        medico.setEspecialidade(request.especialidade());
+        try {
+            medico.setUsuario(usuarioRepository.saveAndFlush(usuario));
+            medico = medicoRepository.saveAndFlush(medico);
+        } catch (DataIntegrityViolationException exception) {
+            throw traduzirConflito(exception);
+        }
+        entityManager.refresh(medico);
+        return paraResponse(medico);
     }
 
     @Transactional(readOnly = true)
     public MedicoResponse buscar(Long id) {
-        Medico medicoBusca = medicoRepository.findById(id)
-                .orElseThrow(() -> new MedicoNaoEncontradoException(id));
+        return paraResponse(encontrar(id));
+    }
 
-        return paraResponse(medicoBusca);
+    @Transactional(readOnly = true)
+    public MedicoPageResponse listar(Boolean ativo, String especialidade, Pageable pageable, boolean administrador) {
+        if (!administrador && Boolean.FALSE.equals(ativo)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Somente administradores podem listar médicos inativos");
+        }
+        Boolean filtroAtivo = administrador ? ativo : Boolean.TRUE;
+        Specification<Medico> filtro = (raiz, consulta, construtor) -> construtor.conjunction();
+        if (filtroAtivo != null) {
+            filtro = filtro.and((raiz, consulta, construtor) ->
+                    construtor.equal(raiz.get("ativo"), filtroAtivo));
+        }
+        if (especialidade != null && !especialidade.isBlank()) {
+            String valor = especialidade.strip().toLowerCase(Locale.ROOT);
+            filtro = filtro.and((raiz, consulta, construtor) ->
+                    construtor.equal(construtor.lower(raiz.get("especialidade")), valor));
+        }
+        return MedicoPageResponse.from(medicoRepository.findAll(filtro, pageable).map(this::paraResponse));
     }
 
     @Transactional
-    public MedicoResponse atualizar(Long id, AtualizarMedicoRequest request) {
-        Medico medico = medicoRepository.findById(id)
+    public MedicoResponse atualizar(Long id, @Valid AtualizarMedicoRequest request) {
+        if (request.nome() == null && request.email() == null && request.crm() == null
+                && request.ufCrm() == null && request.especialidade() == null && request.ativo() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe ao menos um campo");
+        }
+        Medico medico = medicoRepository.buscarPorIdComBloqueio(id)
                 .orElseThrow(() -> new MedicoNaoEncontradoException(id));
-
-        String crm = medico.getCrm();
-        String ufCrm = medico.getUfCrm();
-
-        if (request.crm() != null) {
-            crm = request.crm().strip();
-
-            if (crm.isEmpty() || crm.length() > 20) {
-                throw new IllegalArgumentException(
-                        "CRM deve ter entre 1 e 20 caracteres");
+        String crm = request.crm() == null ? medico.getCrm() : request.crm();
+        String ufCrm = request.ufCrm() == null ? medico.getUfCrm() : request.ufCrm();
+        if (medicoRepository.existsByCrmAndUfCrmAndIdNot(crm, ufCrm, id)) {
+            throw conflito("CRM já cadastrado nesta UF");
+        }
+        Usuario usuario = medico.getUsuario();
+        if (request.email() != null) {
+            if (usuario == null) {
+                throw conflito("Médico antigo sem conta vinculada; vincule a conta antes de alterar o e-mail");
             }
-        }
-
-        if (request.ufCrm() != null) {
-            ufCrm = request.ufCrm().strip().toUpperCase(Locale.ROOT);
-
-            if (!ufCrm.matches("[A-Z]{2}")) {
-                throw new IllegalArgumentException(
-                        "UF do CRM deve conter duas letras");
+            if (usuarioRepository.existsByEmailIgnoreCaseAndIdNot(request.email(), usuario.getId())) {
+                throw conflito("E-mail já cadastrado");
             }
+            usuario.setEmail(request.email());
         }
-
-        boolean crmOuUfAlterados =
-                !crm.equals(medico.getCrm())
-                        || !ufCrm.equals(medico.getUfCrm());
-
-        if (crmOuUfAlterados
-                && medicoRepository.existsByCrmAndUfCrm(crm, ufCrm)) {
-            throw new IllegalArgumentException("CRM já cadastrado nesta UF");
+        if (request.nome() != null) {
+            medico.setNome(request.nome());
+            if (usuario != null) usuario.setNome(request.nome());
         }
-
-        if (request.especialidade() != null) {
-            String especialidade = request.especialidade().strip();
-
-            if (especialidade.isEmpty() || especialidade.length() > 100) {
-                throw new IllegalArgumentException(
-                        "Especialidade deve ter entre 1 e 100 caracteres");
-            }
-
-            medico.setEspecialidade(especialidade);
-        }
-
         medico.setCrm(crm);
         medico.setUfCrm(ufCrm);
-
-        if (request.ativo() != null) {
-            medico.setAtivo(request.ativo());
+        if (request.especialidade() != null) medico.setEspecialidade(request.especialidade());
+        if (request.ativo() != null) medico.setAtivo(request.ativo());
+        try {
+            medicoRepository.flush();
+        } catch (DataIntegrityViolationException exception) {
+            throw traduzirConflito(exception);
         }
-
+        entityManager.refresh(medico);
         return paraResponse(medico);
     }
 
+    private Medico encontrar(Long id) {
+        return medicoRepository.findById(id).orElseThrow(() -> new MedicoNaoEncontradoException(id));
+    }
+
+    private ResponseStatusException conflito(String mensagem) {
+        return new ResponseStatusException(HttpStatus.CONFLICT, mensagem);
+    }
+
+    private RuntimeException traduzirConflito(DataIntegrityViolationException exception) {
+        for (Throwable causa = exception; causa != null; causa = causa.getCause()) {
+            if (causa instanceof ConstraintViolationException constraint) {
+                String nome = constraint.getConstraintName();
+                if ("uk_medico_crm_uf".equals(nome)) return conflito("CRM já cadastrado nesta UF");
+                if ("uk_usuario_email_normalizado".equals(nome)) return conflito("E-mail já cadastrado");
+                if ("uk_medico_usuario".equals(nome)) return conflito("Usuário já vinculado a outro médico");
+            }
+        }
+        return exception;
+    }
+
     private MedicoResponse paraResponse(Medico medico) {
-        return new MedicoResponse(
-                medico.getId(),
-                medico.getUsuario().getId(),
-                medico.getUsuario().getNome(),
-                medico.getCrm(),
-                medico.getUfCrm(),
-                medico.getEspecialidade(),
-                medico.isAtivo());
+        Usuario usuario = medico.getUsuario();
+        return new MedicoResponse(medico.getId(), medico.getNome(),
+                usuario == null ? null : usuario.getEmail(), medico.getCrm(), medico.getUfCrm(),
+                medico.getEspecialidade(), medico.isAtivo(), medico.getCriadoEm(), medico.getAtualizadoEm());
     }
 }
