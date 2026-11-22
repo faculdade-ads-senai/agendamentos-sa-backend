@@ -46,6 +46,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/usuarios", "/api/v1/usuarios/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/medicos").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/medicos/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/medicos/*/agenda").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/medicos/*/bloqueios", "/api/v1/medicos/*/bloqueios/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))
                 .oauth2ResourceServer(resource -> resource
