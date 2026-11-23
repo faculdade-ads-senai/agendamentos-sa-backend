@@ -31,6 +31,8 @@ class ApplicationTests {
     }
     @AfterAll static void encerrarPostgres() throws Exception { POSTGRES.close(); }
     @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) {
+        // Testes de autenticação controlam o ciclo do banco; workers são exercitados na suíte de negócio.
+        registry.add("app.outbox.enabled", () -> "false");
         registry.add("spring.datasource.url", () -> POSTGRES.getJdbcUrl("postgres", "postgres"));
         registry.add("spring.datasource.username", () -> "postgres");
         registry.add("spring.datasource.password", () -> "");

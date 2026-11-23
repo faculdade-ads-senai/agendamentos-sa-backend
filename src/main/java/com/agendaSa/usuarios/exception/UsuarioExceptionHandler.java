@@ -18,6 +18,23 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class UsuarioExceptionHandler extends ResponseEntityExceptionHandler {
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ProblemDetail integridade() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Operacao em conflito com os dados atuais. Atualize e tente novamente.");
+    }
+
+    @ExceptionHandler(org.springframework.orm.ObjectOptimisticLockingFailureException.class)
+    public ProblemDetail concorrencia() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Registro alterado por outra operacao. Atualize e tente novamente.");
+    }
+
+    @ExceptionHandler(com.agendaSa.integracoes.googleagenda.GoogleFalha.class)
+    public ProblemDetail google(com.agendaSa.integracoes.googleagenda.GoogleFalha falha) {
+        var p = ProblemDetail.forStatusAndDetail(falha.permanente() ? HttpStatus.CONFLICT : HttpStatus.SERVICE_UNAVAILABLE,
+                "Nao foi possivel concluir a operacao do Google Agenda.");
+        p.setProperty("code", falha.codigo());
+        return p;
+    }
     @ExceptionHandler(com.agendaSa.shared.crypto.DadosProtegidosException.class)
     public ProblemDetail dadosProtegidos() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Nao foi possivel acessar os dados protegidos.");

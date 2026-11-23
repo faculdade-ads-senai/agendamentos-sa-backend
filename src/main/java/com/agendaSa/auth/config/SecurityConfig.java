@@ -63,6 +63,13 @@ public class SecurityConfig {
                                 "/api/v1/auth/csrf", "/api/v1/auth/status", "/error").permitAll()
                         .requestMatchers("/api/v1/usuarios/me", "/api/v1/usuarios/me/dados-pessoais").authenticated()
                         .requestMatchers("/api/v1/usuarios", "/api/v1/usuarios/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/integracoes/google-agenda/**", "/api/v1/integracoes/google-agenda").hasRole("PACIENTE")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/medicos", "/api/v1/medicos/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/medicos/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/medicos/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/medicos/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/medicos/*/bloqueios").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((req, res, ex) -> problem(res, 401))
