@@ -25,7 +25,7 @@ public class GoogleAgendaConfig {
                             || vazio(redirectUri)
                             || vazio(returnUri)))
                 throw new IllegalStateException(
-                        "Configure o cliente OAuth independente do Google Agenda");
+                        "Configure o cliente OAuth compartilhado com o SSO");
             if (enabled) {
                 for (String uri : new String[] {redirectUri, returnUri}) {
                     var u = java.net.URI.create(uri);

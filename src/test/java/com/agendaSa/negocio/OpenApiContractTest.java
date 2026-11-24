@@ -15,7 +15,7 @@ class OpenApiContractTest {
                         .load(
                                 Files.readString(
                                         Path.of("../agendamentos-sa-docs/api/openapi.yaml")));
-        assertThat(((Map<?, ?>) doc.get("info")).get("version")).isEqualTo("1.6.0");
+        assertThat(((Map<?, ?>) doc.get("info")).get("version")).isEqualTo("1.6.1");
         verificar(doc, doc);
         var paths = (Map<?, ?>) doc.get("paths");
         assertThat(paths.containsKey("/integracoes/google-agenda/callback")).isTrue();

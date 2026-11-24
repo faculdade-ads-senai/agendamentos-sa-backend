@@ -33,8 +33,6 @@ import java.util.concurrent.*;
             "spring.config.import=",
             "app.outbox.enabled=false",
             "app.google-agenda.enabled=true",
-            "app.google-agenda.client-id=calendar-test",
-            "app.google-agenda.client-secret=test",
             "app.google-agenda.key-version=test",
             "app.google-agenda.encryption-key=BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
             "app.google-agenda.return-uri=http://localhost:5173",
@@ -48,6 +46,54 @@ import java.util.concurrent.*;
 @AutoConfigureMockMvc
 @org.springframework.test.annotation.DirtiesContext
 class NegocioIntegrationTest {
+    @Test
+    void credenciaisCalendarioSaoAsDoSso() {
+        assertThat(calendarConfig.clientId()).isEqualTo("test");
+        assertThat(calendarConfig.clientSecret()).isEqualTo("test");
+    }
+
+    @Test
+    void loginPadraoNaoSolicitaCalendario() throws Exception {
+        var response =
+                mvc.perform(get("/oauth2/authorization/google"))
+                        .andExpect(status().isFound())
+                        .andReturn()
+                        .getResponse();
+        var params =
+                org.springframework.web.util.UriComponentsBuilder.fromUriString(
+                                response.getRedirectedUrl())
+                        .build()
+                        .getQueryParams();
+        assertThat(params.getFirst("scope"))
+                .contains("openid", "email", "profile")
+                .doesNotContain("calendar");
+        assertThat(params.getFirst("client_id")).isEqualTo(calendarConfig.clientId());
+    }
+
+    @Autowired GoogleAgendaConfig.Properties calendarConfig;
+
+    @Test
+    void conexaoDeOutroClienteExigeReconexaoSemUsarRefreshAntigo() throws Exception {
+        calendar.conectar(3, "sub3", "cliente-antigo", crypto.encrypt(3, "refresh-antigo"));
+        mvc.perform(get("/api/v1/integracoes/google-agenda/status").with(login(3)))
+                .andExpect(jsonPath("$.conectado").value(false))
+                .andExpect(jsonPath("$.requerReconexao").value(true));
+        consulta();
+        assertThatThrownBy(() -> sync.sincronizar(entregaGoogle())).isInstanceOf(GoogleFalha.class);
+        assertThat(calendar.conexao(3).refresh()).isNull();
+        verifyNoInteractions(google);
+    }
+
+    @Test
+    void falhaNaRevogacaoNaoImpedeDesconexaoNemLogin() throws Exception {
+        conectado();
+        doThrow(new GoogleFalha("google_conexao", false)).when(google).revogar(anyString());
+        mvc.perform(delete("/api/v1/integracoes/google-agenda").with(login(3)).with(csrf()))
+                .andExpect(status().isNoContent());
+        assertThat(calendar.conexao(3).refresh()).isNull();
+        mvc.perform(get("/api/v1/auth/me").with(login(3))).andExpect(status().isOk());
+    }
+
     static final EmbeddedPostgres PG = start();
 
     static EmbeddedPostgres start() {
@@ -158,7 +204,7 @@ class NegocioIntegrationTest {
     }
 
     void conectado() {
-        calendar.conectar(3, "sub3", "calendar-test", crypto.encrypt(3, "fake-refresh"));
+        calendar.conectar(3, "sub3", "test", crypto.encrypt(3, "fake-refresh"));
         jdbc.update(
                 "UPDATE google_agenda_conexao SET autorizado_em='2026-01-01T00:00:00Z' WHERE"
                         + " usuario_id=3");
@@ -697,7 +743,7 @@ class NegocioIntegrationTest {
                 new com.nimbusds.jwt.JWTClaimsSet.Builder()
                         .issuer("https://accounts.google.com")
                         .subject(subject)
-                        .audience("calendar-test")
+                        .audience("test")
                         .issueTime(new Date())
                         .expirationTime(Date.from(Instant.now().plusSeconds(600)))
                         .claim("nonce", nonce)
@@ -929,7 +975,7 @@ class NegocioIntegrationTest {
         consulta();
         var e = entregaGoogle();
         entregas.falhar(e, true, "google_403", 0);
-        calendar.conectar(4, "sub4", "calendar-test", crypto.encrypt(4, "refresh4"));
+        calendar.conectar(4, "sub4", "test", crypto.encrypt(4, "refresh4"));
         mvc.perform(
                         post("/api/v1/integracoes/google-agenda/reprocessamento")
                                 .with(login(4))
@@ -957,7 +1003,7 @@ class NegocioIntegrationTest {
     @Test
     void semBackfillAposConexao() throws Exception {
         consulta();
-        calendar.conectar(3, "sub3", "calendar-test", crypto.encrypt(3, "refresh"));
+        calendar.conectar(3, "sub3", "test", crypto.encrypt(3, "refresh"));
         sync.sincronizar(entregaGoogle());
         verifyNoInteractions(google);
     }
@@ -1197,7 +1243,7 @@ class NegocioIntegrationTest {
     void vinculaMedicoExistenteSemDuplicarUsuario() throws Exception {
         jdbc.update(
                 "INSERT INTO usuario(id,nome,email,perfil) VALUES(6,'Medico"
-                    + " existente','existente@example.com','MEDICO')");
+                        + " existente','existente@example.com','MEDICO')");
         mvc.perform(
                         post("/api/v1/medicos")
                                 .with(login(1))

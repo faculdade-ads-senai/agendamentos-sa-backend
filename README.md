@@ -29,10 +29,10 @@ As credenciais Google são simuladas nos testes. O teste OpenAPI lê o repositó
 
 ## Contratos e operação
 
-- [OpenAPI](../agendamentos-sa-docs/api/openapi.yaml), versão 1.6.0.
+- [OpenAPI](../agendamentos-sa-docs/api/openapi.yaml), versão 1.6.1.
 - [Guia de consumo frontend/mobile](../agendamentos-sa-docs/api/GUIA-CONSUMO-1.6.md).
 - [Configuração Google Agenda](../agendamentos-sa-docs/api/GOOGLE-AGENDA.md).
 - [Transactional Outbox, retentativas e reprocessamento](../agendamentos-sa-docs/arquitetura/OUTBOX.md).
 - [Dados pessoais e rotação cadastral](../agendamentos-sa-docs/api/DADOS-PESSOAIS.md).
 
-O calendário é opcional e desabilitado por padrão. `GOOGLE_AGENDA_*` são separados das credenciais do login. Um paciente utiliza todas as operações de negócio sem conectar o calendário. Falhas externas não desfazem consultas confirmadas.
+O calendário é opcional e desabilitado por padrão. Reutiliza GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET do SSO, com consentimento e callback separados. As demais configurações GOOGLE_AGENDA_* continuam específicas da integração, incluindo a chave criptográfica independente. Um paciente utiliza todas as operações de negócio sem conectar o calendário. Falhas externas não desfazem consultas confirmadas.

@@ -15,11 +15,6 @@ public class CalendarCrypto {
                         ? new EncryptionKeyring(p.encryptionKey(), p.keyVersion(), p.previousKeys())
                         : null;
         if (p.enabled()) {
-            if (p.clientId()
-                    .equals(
-                            env.getProperty(
-                                    "spring.security.oauth2.client.registration.google.client-id")))
-                throw new IllegalStateException("Utilize um cliente OAuth exclusivo do calendario");
             var calendar = java.util.Base64.getDecoder().decode(p.encryptionKey());
             for (var configured :
                     new String[] {

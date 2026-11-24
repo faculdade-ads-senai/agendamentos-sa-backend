@@ -168,7 +168,9 @@ public class CalendarOAuthService {
     public Map<String, Object> status() {
         var u = atual.exigir(Perfil.PACIENTE);
         var c = store.conexao(u.getId());
-        boolean connected = config.enabled() && c != null && c.conectado();
+        boolean incompatible =
+                c != null && c.conectado() && !config.clientId().equals(c.clienteId());
+        boolean connected = config.enabled() && c != null && c.conectado() && !incompatible;
         return Map.of(
                 "disponivel",
                 config.enabled(),
@@ -177,7 +179,7 @@ public class CalendarOAuthService {
                 "sincronizacaoAtiva",
                 connected,
                 "requerReconexao",
-                c != null && c.requerReconexao(),
+                c != null && (c.requerReconexao() || incompatible),
                 "falhas",
                 store.falhas(u.getId()));
     }
@@ -191,7 +193,7 @@ public class CalendarOAuthService {
                     var c = store.conexao(u.getId());
                     store.desconectar(u.getId());
                     String refresh = null;
-                    if (c != null && c.refresh() != null)
+                    if (c != null && c.refresh() != null && config.clientId().equals(c.clienteId()))
                         try {
                             refresh = crypto.decrypt(u.getId(), c.refresh());
                         } catch (com.agendaSa.shared.crypto.DadosProtegidosException ignored) {
@@ -209,7 +211,8 @@ public class CalendarOAuthService {
         exigir();
         var u = atual.exigir(Perfil.PACIENTE);
         var c = store.conexao(u.getId());
-        if (c == null || !c.conectado()) throw new GoogleFalha("reconexao_necessaria", true);
+        if (c == null || !c.conectado() || !config.clientId().equals(c.clienteId()))
+            throw new GoogleFalha("reconexao_necessaria", true);
         store.reprocessar(u.getId());
     }
 

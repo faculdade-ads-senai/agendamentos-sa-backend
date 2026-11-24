@@ -67,6 +67,10 @@ public class CalendarSync {
                     if (!entregas.vigente(e)) return null;
                     var c = store.conexao(initial.user());
                     if (c == null || !c.conectado()) return null;
+                    if (!config.clientId().equals(c.clienteId())) {
+                        store.reconectar(c.usuarioId());
+                        throw new GoogleFalha("reconexao_necessaria", true);
+                    }
                     Boolean elegivel =
                             jdbc.queryForObject(
                                     "SELECT criado_em>=? FROM outbox_evento WHERE id=?",
