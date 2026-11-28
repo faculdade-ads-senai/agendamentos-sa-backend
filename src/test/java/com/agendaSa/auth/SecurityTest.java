@@ -80,7 +80,7 @@ class SecurityTest {
         mvc.perform(get("/api/v1/auth/me").with(oidcLogin().oidcUser(IdentidadeGoogleServiceTest.google("sub", "pessoa@gmail.com", true)))).andExpect(status().isUnauthorized());
     }
     @Test void administradorEmiteConvite() throws Exception {
-        when(convites.emitir(2, 1)).thenReturn(new ConviteResponse(1L, 2, 1, null, null, "PENDENTE", "https://example.com/convite/test"));
+        when(convites.emitir(2, 1)).thenReturn(new ConviteResponse(1L, 2, 1, null, null, "PENDENTE", "https://example.com/convite/test", java.util.List.of()));
         mvc.perform(post("/api/v1/usuarios/2/convites").with(csrf()).with(oidcLogin().oidcUser(IdentidadeGoogleServiceTest.google("sub", "pessoa@gmail.com", true))))
                 .andExpect(status().isCreated());
         verify(convites).emitir(2, 1);

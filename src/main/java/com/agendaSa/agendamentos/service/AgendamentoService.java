@@ -31,6 +31,7 @@ public class AgendamentoService {
     private final UsuarioAtual atual;
     private final Clock clock;
     private final OutboxService outbox;
+    private final HistoricoAgendamentoService historicos;
 
     public AgendamentoService(
             AgendamentoRepository c,
@@ -39,7 +40,8 @@ public class AgendamentoService {
             AgendaService a,
             UsuarioAtual auth,
             Clock clock,
-            OutboxService o) {
+            OutboxService o,
+            HistoricoAgendamentoService historicos) {
         consultas = c;
         medicos = m;
         usuarios = u;
@@ -47,6 +49,7 @@ public class AgendamentoService {
         atual = auth;
         this.clock = clock;
         outbox = o;
+        this.historicos = historicos;
     }
 
     @Transactional
@@ -72,13 +75,13 @@ public class AgendamentoService {
         a.setFim(slot.fim());
         consultas.saveAndFlush(a);
         outbox.registrar(a, "CONSULTA_AGENDADA", ator.getId());
-        return AgendamentoResponse.from(a);
+        return resposta(a);
     }
 
     public AgendamentoResponse buscar(long id) {
         var a = encontrar(id);
         autorizar(a, atual.obter());
-        return AgendamentoResponse.from(a);
+        return resposta(a);
     }
 
     public Pagina<AgendamentoResponse> listar(
@@ -124,7 +127,9 @@ public class AgendamentoService {
                                             fim.plusDays(1)
                                                     .atStartOfDay(ZoneId.of("America/Sao_Paulo"))
                                                     .toOffsetDateTime()));
-        return Pagina.from(consultas.findAll(filtro, page).map(AgendamentoResponse::from));
+        var resultado = consultas.findAll(filtro, page);
+        var historico = historicos.consultar(resultado.getContent().stream().map(Agendamento::getId).toList());
+        return Pagina.from(resultado.map(a -> AgendamentoResponse.from(a, historico.getOrDefault(a.getId(), java.util.List.of()))));
     }
 
     @Transactional
@@ -139,7 +144,7 @@ public class AgendamentoService {
         a.setFim(slot.fim());
         consultas.flush();
         outbox.registrar(a, "CONSULTA_REAGENDADA", ator.getId(), r.motivo());
-        return AgendamentoResponse.from(a);
+        return resposta(a);
     }
 
     @Transactional
@@ -154,7 +159,7 @@ public class AgendamentoService {
         a.setMotivoCancelamento(r.motivo());
         consultas.flush();
         outbox.registrar(a, "CONSULTA_CANCELADA", ator.getId());
-        return AgendamentoResponse.from(a);
+        return resposta(a);
     }
 
     @Transactional
@@ -171,7 +176,11 @@ public class AgendamentoService {
             a.setConcluidoPor(ator);
             consultas.flush();
         }
-        return AgendamentoResponse.from(a);
+        return resposta(a);
+    }
+
+    private AgendamentoResponse resposta(Agendamento a) {
+        return AgendamentoResponse.from(a, historicos.consultar(java.util.List.of(a.getId())).getOrDefault(a.getId(), java.util.List.of()));
     }
 
     private void habilitarPaciente(Usuario u) {

@@ -1,8 +1,10 @@
 package com.agendaSa.agendamentos.dto;
 
 import com.agendaSa.agendamentos.model.*;
+import com.agendaSa.shared.dto.HistoricoAcao;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 
 public record AgendamentoResponse(
         long id,
@@ -14,12 +16,13 @@ public record AgendamentoResponse(
         String motivoCancelamento,
         OffsetDateTime canceladoEm,
         OffsetDateTime criadoEm,
-        OffsetDateTime atualizadoEm) {
+        OffsetDateTime atualizadoEm,
+        List<HistoricoAcao> historico) {
     public record Paciente(long id, String nome) {}
 
     public record Medico(long id, String nome, String especialidade) {}
 
-    public static AgendamentoResponse from(Agendamento a) {
+    public static AgendamentoResponse from(Agendamento a, List<HistoricoAcao> historico) {
         var m = a.getMedico();
         return new AgendamentoResponse(
                 a.getId(),
@@ -34,6 +37,7 @@ public record AgendamentoResponse(
                 a.getMotivoCancelamento(),
                 a.getCanceladoEm(),
                 a.getCriadoEm(),
-                a.getAtualizadoEm());
+                a.getAtualizadoEm(),
+                historico);
     }
 }

@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.*;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @Service
@@ -156,8 +157,16 @@ public class CalendarSync {
 
     private Map<String, Object> payload(Consulta a, CalendarStore.Vinculo v) {
         var m = new HashMap<String, Object>();
-        m.put("start", Map.of("dateTime", a.inicio().toString(), "timeZone", "America/Sao_Paulo"));
-        m.put("end", Map.of("dateTime", a.fim().toString(), "timeZone", "America/Sao_Paulo"));
+        m.put(
+                "start",
+                Map.of(
+                        "dateTime", a.inicio().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
+                        "timeZone", "America/Sao_Paulo"));
+        m.put(
+                "end",
+                Map.of(
+                        "dateTime", a.fim().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
+                        "timeZone", "America/Sao_Paulo"));
         return m;
     }
 

@@ -37,8 +37,9 @@ public class ConviteController {
     @DeleteMapping("/api/v1/usuarios/{usuarioId}/convites/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
 
-    public void revogar(@PathVariable long usuarioId, @PathVariable long id) {
-        service.revogar(usuarioId, id);
+    public void revogar(@PathVariable long usuarioId, @PathVariable long id, @AuthenticationPrincipal OidcUser google) {
+        long administradorId = usuarios.findByGoogleSub(google.getSubject()).orElseThrow().getId();
+        service.revogar(usuarioId, id, administradorId);
         }
 
     @GetMapping("/convite/{token}")

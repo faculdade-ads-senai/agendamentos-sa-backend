@@ -21,6 +21,10 @@ public class ConviteUsuario {
     @Column(name = "utilizado_em")
     private OffsetDateTime utilizadoEm;
     private boolean revogado;
+    @Column(name = "revogado_por_id")
+    private Long revogadoPorId;
+    @Column(name = "revogado_em")
+    private OffsetDateTime revogadoEm;
 
     protected ConviteUsuario() {}
     public ConviteUsuario(long usuarioId, long administradorId, String tokenHash, OffsetDateTime agora, OffsetDateTime expiraEm) {
@@ -37,7 +41,15 @@ public class ConviteUsuario {
     public OffsetDateTime getExpiraEm() { return expiraEm; }
     public OffsetDateTime getUtilizadoEm() { return utilizadoEm; }
     public boolean isRevogado() { return revogado; }
+    public Long getRevogadoPorId() { return revogadoPorId; }
+    public OffsetDateTime getRevogadoEm() { return revogadoEm; }
     public boolean valido(OffsetDateTime agora) { return !revogado && utilizadoEm == null && expiraEm.isAfter(agora); }
     public void revogar() { revogado = true; }
+    public void revogar(Long responsavelId, OffsetDateTime agora) {
+        if (revogado) return;
+        revogado = true;
+        revogadoPorId = responsavelId;
+        revogadoEm = agora;
+    }
     public void utilizar(OffsetDateTime agora) { utilizadoEm = agora; }
 }

@@ -69,7 +69,10 @@ public class UsuarioService {
                 && google.getSubject().equals(usuario.getGoogleSub()) && usuario.getPerfil() != request.perfil()) throw protegido();
         if (!usuario.getEmail().equals(request.email())) {
             if (usuario.getGoogleSub() != null) throw protegido();
-            convites.findByUsuarioIdOrderByIdDesc(id).stream().filter(c -> c.getUtilizadoEm() == null).forEach(c -> c.revogar());
+            Long administradorId = auth != null && auth.getPrincipal() instanceof OidcUser google
+                    ? repository.findByGoogleSub(google.getSubject()).map(Usuario::getId).orElse(null) : null;
+            var agora = java.time.OffsetDateTime.now();
+            convites.findByUsuarioIdOrderByIdDesc(id).stream().filter(c -> c.getUtilizadoEm() == null).forEach(c -> c.revogar(administradorId, agora));
         }
         if (request.dadosPessoais() != null) dados.aplicar(usuario, request.dadosPessoais());
         usuario.setNome(request.nome());

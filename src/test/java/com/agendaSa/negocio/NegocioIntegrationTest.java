@@ -143,6 +143,7 @@ class NegocioIntegrationTest {
     @Autowired CalendarOAuthService oauth;
     @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
     @Autowired OutboxService outbox;
+    @Autowired com.agendaSa.auth.service.IdentidadeGoogleService identidades;
 
     @BeforeEach
     void fixtures() {
@@ -368,6 +369,120 @@ class NegocioIntegrationTest {
     }
 
     @Test
+    void historicoDeConsultasIdentificaAutoresEmTodasAsAcoes() throws Exception {
+        long id = consulta();
+        mvc.perform(get("/api/v1/agendamentos/" + id).with(login(3)))
+                .andExpect(jsonPath("$.historico[0].acao").value("AGENDAMENTO"))
+                .andExpect(jsonPath("$.historico[0].responsavel.id").value(3))
+                .andExpect(jsonPath("$.historico[0].responsavel.nome").value("Pessoa 3"))
+                .andExpect(jsonPath("$.historico[0].responsavel.email").doesNotExist());
+        mvc.perform(patch("/api/v1/agendamentos/" + id + "/reagendamento")
+                        .with(login(1)).with(csrf()).contentType("application/json")
+                        .content("{\"inicio\":\"2026-12-07T10:00:00-03:00\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.historico[1].acao").value("REAGENDAMENTO"))
+                .andExpect(jsonPath("$.historico[1].responsavel.id").value(1));
+        mvc.perform(patch("/api/v1/agendamentos/" + id + "/cancelamento")
+                        .with(login(2)).with(csrf()).contentType("application/json")
+                        .content("{\"motivo\":\"Indisponibilidade\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.historico[2].acao").value("CANCELAMENTO"))
+                .andExpect(jsonPath("$.historico[2].responsavel.nome").value("Pessoa 2"));
+        mvc.perform(get("/api/v1/agendamentos/me").with(login(3)))
+                .andExpect(jsonPath("$.content[0].historico.length()").value(3))
+                .andExpect(jsonPath("$.content[0].historico[2].responsavel.id").value(2));
+        mvc.perform(get("/api/v1/agendamentos/" + id).with(login(4)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void conclusaoIdempotentePreservaResponsavelOriginal() throws Exception {
+        long id = consulta();
+        jdbc.update("UPDATE agendamento SET inicio='2026-12-01T09:00:00Z',fim='2026-12-01T09:30:00Z' WHERE id=?", id);
+        mvc.perform(patch("/api/v1/agendamentos/" + id + "/conclusao").with(login(2)).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.historico[1].acao").value("CONCLUSAO"))
+                .andExpect(jsonPath("$.historico[1].responsavel.id").value(2));
+        mvc.perform(patch("/api/v1/agendamentos/" + id + "/conclusao").with(login(1)).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.historico.length()").value(2))
+                .andExpect(jsonPath("$.historico[1].responsavel.id").value(2));
+    }
+
+    @Test
+    void conclusaoLegadaNaoDeduzResponsavelPeloMedico() throws Exception {
+        long id = consulta();
+        jdbc.update("UPDATE agendamento SET status='CONCLUIDA',concluido_por_id=NULL,concluido_em=NULL WHERE id=?", id);
+        mvc.perform(get("/api/v1/agendamentos/" + id).with(login(3)))
+                .andExpect(jsonPath("$.historico[1].acao").value("CONCLUSAO"))
+                .andExpect(jsonPath("$.historico[1].responsavel").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.historico[1].ocorridoEm").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
+    void convitesRegistramEmissorRevogadorEReemissaoSemSobrescreverAutoria() throws Exception {
+        jdbc.update("UPDATE usuario SET google_id=NULL,ativado_em=NULL WHERE id=4");
+        jdbc.update("UPDATE usuario SET perfil='ADMIN' WHERE id=5");
+        mvc.perform(post("/api/v1/usuarios/4/convites").with(login(1)).with(csrf()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.historico[0].responsavel.id").value(1));
+        String body = mvc.perform(post("/api/v1/usuarios/4/convites").with(login(5)).with(csrf()))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long id = tools.jackson.databind.json.JsonMapper.builder().build().readTree(body).get("id").asLong();
+        mvc.perform(delete("/api/v1/usuarios/4/convites/" + id).with(login(1)).with(csrf()))
+                .andExpect(status().isNoContent());
+        mvc.perform(delete("/api/v1/usuarios/4/convites/" + id).with(login(5)).with(csrf()))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/usuarios/4/convites").with(login(1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].historico[0].responsavel.id").value(5))
+                .andExpect(jsonPath("$[0].historico[1].acao").value("CONVITE_REVOGADO"))
+                .andExpect(jsonPath("$[0].historico[1].responsavel.id").value(1))
+                .andExpect(jsonPath("$[0].historico[1].ocorridoEm").isNotEmpty())
+                .andExpect(jsonPath("$[1].historico[1].responsavel.id").value(5))
+                .andExpect(jsonPath("$[0].link").value(org.hamcrest.Matchers.nullValue()));
+        mvc.perform(get("/api/v1/usuarios/4/convites").with(login(3)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void alteracaoAdministrativaDeEmailRegistraAutorDaRevogacao() throws Exception {
+        jdbc.update("UPDATE usuario SET google_id=NULL,ativado_em=NULL WHERE id=4");
+        jdbc.update("UPDATE usuario SET perfil='ADMIN' WHERE id=5");
+        mvc.perform(post("/api/v1/usuarios/4/convites").with(login(1)).with(csrf()))
+                .andExpect(status().isCreated());
+        mvc.perform(put("/api/v1/usuarios/4").with(login(5)).with(csrf()).contentType("application/json")
+                        .content("{\"nome\":\"Pessoa 4\",\"email\":\"novo4@example.com\",\"perfil\":\"PACIENTE\",\"ativo\":true}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/usuarios/4/convites").with(login(1)))
+                .andExpect(jsonPath("$[0].historico[1].acao").value("CONVITE_REVOGADO"))
+                .andExpect(jsonPath("$[0].historico[1].responsavel.id").value(5));
+    }
+
+    @Test
+    void conviteUtilizadoIdentificaDestinatarioValidadoPeloGoogle() throws Exception {
+        jdbc.update("UPDATE usuario SET google_id=NULL,ativado_em=NULL WHERE id=4");
+        String body = mvc.perform(post("/api/v1/usuarios/4/convites").with(login(1)).with(csrf()))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String link = tools.jackson.databind.json.JsonMapper.builder().build().readTree(body).get("link").asText();
+        String token = link.substring(link.lastIndexOf('/') + 1);
+        identidades.autenticar(IdentidadeGoogleServiceTest.google("sub-convite-4", "p4@example.com", true), com.agendaSa.convites.service.ConviteService.hash(token));
+        mvc.perform(get("/api/v1/usuarios/4/convites").with(login(1)))
+                .andExpect(jsonPath("$[0].historico[1].acao").value("CONVITE_UTILIZADO"))
+                .andExpect(jsonPath("$[0].historico[1].responsavel.nome").value("Pessoa 4"));
+    }
+
+    @Test
+    void conviteLegadoRevogadoNaoAtribuiRevogacaoAoEmissor() throws Exception {
+        jdbc.update("INSERT INTO convite_usuario(usuario_id,administrador_id,token_hash,criado_em,expira_em,revogado) VALUES (4,1,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP+INTERVAL '1 day',true)", "a".repeat(64));
+        mvc.perform(get("/api/v1/usuarios/4/convites").with(login(1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].historico[0].responsavel.id").value(1))
+                .andExpect(jsonPath("$[0].historico[1].responsavel").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$[0].historico[1].ocorridoEm").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
     void pacientePendenteNaoPodeSerAgendadoNemPeloAdmin() throws Exception {
         jdbc.update("UPDATE usuario SET ativado_em=NULL,google_id=NULL WHERE id=4");
         mvc.perform(
@@ -576,6 +691,47 @@ class NegocioIntegrationTest {
         mvc.perform(get("/api/v1/integracoes/google-agenda/status").with(login(3)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.conectado").value(false));
+    }
+
+    @Test
+    void googleEnviaDatasComSegundosNaCriacaoENoReagendamento() throws Exception {
+        conectado();
+        long id = consulta();
+        var entrega = entregaGoogle();
+        var criado = org.mockito.ArgumentCaptor.forClass(Map.class);
+
+        sync.sincronizar(entrega);
+
+        verify(google).criar(anyString(), criado.capture());
+        assertThat(criado.getValue().get("start"))
+                .isEqualTo(Map.of("dateTime", "2026-12-07T12:00:00Z", "timeZone", "America/Sao_Paulo"));
+        assertThat(criado.getValue().get("end"))
+                .isEqualTo(Map.of("dateTime", "2026-12-07T12:30:00Z", "timeZone", "America/Sao_Paulo"));
+        entregas.concluir(entrega);
+
+        var vinculo = calendar.vinculo(id);
+        when(google.evento(anyString(), eq(vinculo.eventoId())))
+                .thenReturn(
+                        Map.of(
+                                "etag", "etag-ficticio",
+                                "extendedProperties", Map.of("private", Map.of("agendaSa", vinculo.eventoId()))));
+        mvc.perform(
+                        patch("/api/v1/agendamentos/" + id + "/reagendamento")
+                                .with(login(3))
+                                .with(csrf())
+                                .contentType("application/json")
+                                .content("{\"inicio\":\"2026-12-07T10:30:00-03:00\"}"))
+                .andExpect(status().isOk());
+
+        sync.sincronizar(entregaGoogle());
+
+        var atualizado = org.mockito.ArgumentCaptor.forClass(Map.class);
+        verify(google).atualizar(anyString(), eq(vinculo.eventoId()), eq("etag-ficticio"), atualizado.capture());
+        assertThat(atualizado.getValue())
+                .isEqualTo(
+                        Map.of(
+                                "start", Map.of("dateTime", "2026-12-07T13:30:00Z", "timeZone", "America/Sao_Paulo"),
+                                "end", Map.of("dateTime", "2026-12-07T14:00:00Z", "timeZone", "America/Sao_Paulo")));
     }
 
     @Test

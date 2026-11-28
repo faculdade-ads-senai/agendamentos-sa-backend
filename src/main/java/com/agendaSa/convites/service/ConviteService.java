@@ -37,28 +37,42 @@ public class ConviteService {
     public ConviteResponse emitir(long usuarioId, long administradorId) {
         Usuario usuario = usuarios.lockById(usuarioId).orElseThrow(ConviteService::invalido);
         if (!usuario.isAtivo() || usuario.isMaster() || usuario.getAtivadoEm() != null || usuario.getGoogleSub() != null) throw invalido();
+        OffsetDateTime agora = OffsetDateTime.now();
         convites.findByUsuarioIdOrderByIdDesc(usuarioId).stream()
-                .filter(c -> c.getUtilizadoEm() == null && !c.isRevogado()).forEach(ConviteUsuario::revogar);
+                .filter(c -> c.getUtilizadoEm() == null && !c.isRevogado()).forEach(c -> c.revogar(administradorId, agora));
         convites.flush();
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        OffsetDateTime agora = OffsetDateTime.now();
         var convite = convites.saveAndFlush(new ConviteUsuario(usuarioId, administradorId, hash(token), agora, agora.plus(validade)));
-        return ConviteResponse.from(convite, baseUrl + "/convite/" + token);
+        return ConviteResponse.from(convite, baseUrl + "/convite/" + token, nomes(List.of(convite)));
     }
 
     @Transactional(readOnly = true)
     public List<ConviteResponse> listar(long usuarioId) {
-        return convites.findByUsuarioIdOrderByIdDesc(usuarioId).stream().map(c -> ConviteResponse.from(c, null)).toList();
+        var lista = convites.findByUsuarioIdOrderByIdDesc(usuarioId);
+        var nomes = nomes(lista);
+        return lista.stream().map(c -> ConviteResponse.from(c, null, nomes)).toList();
     }
 
     @Transactional
-    public void revogar(long usuarioId, long conviteId) {
+    public void revogar(long usuarioId, long conviteId, long administradorId) {
         usuarios.lockById(usuarioId).orElseThrow(ConviteService::invalido);
         var c = convites.findById(conviteId).filter(x -> x.getUsuarioId() == usuarioId).orElseThrow(ConviteService::invalido);
         if (c.getUtilizadoEm() != null) throw invalido();
-        c.revogar();
+        c.revogar(administradorId, OffsetDateTime.now());
+    }
+
+    private Map<Long, String> nomes(List<ConviteUsuario> lista) {
+        var ids = new HashSet<Long>();
+        for (var convite : lista) {
+            ids.add(convite.getAdministradorId());
+            ids.add(convite.getUsuarioId());
+            if (convite.getRevogadoPorId() != null) ids.add(convite.getRevogadoPorId());
+        }
+        var nomes = new HashMap<Long, String>();
+        usuarios.findAllById(ids).forEach(usuario -> nomes.put(usuario.getId(), usuario.getNome()));
+        return nomes;
     }
 
     @Transactional(readOnly = true)

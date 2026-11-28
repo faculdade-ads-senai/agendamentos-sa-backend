@@ -57,6 +57,25 @@ class ApplicationTests {
         assertThat(jdbc.queryForObject("select count(*) from usuario where master", Long.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("select perfil from usuario where master", String.class)).isEqualTo("ADMIN");
     }
+    @Test void migracaoV12PreservaConviteRevogadoSemInventarAutor() throws Exception {
+        jdbc.execute("CREATE DATABASE legacy_audit_test");
+        var source = new org.springframework.jdbc.datasource.DriverManagerDataSource(POSTGRES.getJdbcUrl("postgres", "legacy_audit_test"), "postgres", "");
+        Flyway.configure().dataSource(source).target("11").load().migrate();
+        try (var connection = source.getConnection(); var statement = connection.createStatement()) {
+            statement.execute("INSERT INTO usuario(id,nome,email,perfil) VALUES (201,'Administrador ficticio','audit-admin@example.com','ADMIN'),(202,'Paciente ficticio','audit-patient@example.com','PACIENTE')");
+            statement.execute("INSERT INTO convite_usuario(id,usuario_id,administrador_id,token_hash,criado_em,expira_em,revogado) VALUES (301,202,201,'" + "c".repeat(64) + "',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP+INTERVAL '1 day',true)");
+        }
+        Flyway.configure().dataSource(source).load().migrate();
+        try (var connection = source.getConnection(); var statement = connection.createStatement();
+             var rows = statement.executeQuery("SELECT id,administrador_id,revogado,revogado_por_id,revogado_em FROM convite_usuario")) {
+            assertThat(rows.next()).isTrue();
+            assertThat(rows.getLong("id")).isEqualTo(301);
+            assertThat(rows.getLong("administrador_id")).isEqualTo(201);
+            assertThat(rows.getBoolean("revogado")).isTrue();
+            assertThat(rows.getObject("revogado_por_id")).isNull();
+            assertThat(rows.getObject("revogado_em")).isNull();
+        }
+    }
     @Test void googleSubUnicoNoBanco() {
         jdbc.update("insert into usuario(nome,email,perfil,google_id) values ('A','unique1@gmail.com','PACIENTE','unique-sub')");
         assertThatThrownBy(() -> jdbc.update("insert into usuario(nome,email,perfil,google_id) values ('B','unique2@gmail.com','PACIENTE','unique-sub')"))
