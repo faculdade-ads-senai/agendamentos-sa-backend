@@ -35,3 +35,5 @@ build/
 .env
 .env.*
 !.env.example
+# Cache local de execução dos testes
+.maven-local/
