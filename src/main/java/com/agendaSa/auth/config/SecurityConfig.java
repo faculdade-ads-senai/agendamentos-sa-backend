@@ -96,6 +96,7 @@ public class SecurityConfig {
                                 res.setHeader("Cache-Control", "no-store");
                                 res.sendRedirect(frontendUrl);
                             } catch (org.springframework.security.oauth2.core.OAuth2AuthenticationException | org.springframework.dao.DataAccessException ex) {
+                                AuthFailureDiagnostics.local(ex, hash != null);
                                 SecurityContextHolder.clearContext();
                                 if (session != null) session.invalidate();
                                 loginFailure(res, frontendUrl);
@@ -104,6 +105,8 @@ public class SecurityConfig {
                         .failureHandler((req, res, ex) -> {
                             SecurityContextHolder.clearContext();
                             var session = req.getSession(false);
+                            AuthFailureDiagnostics.provider(ex, session != null
+                                    && session.getAttribute(CONVITE_STATE + req.getParameter("state")) != null);
                             if (session != null) session.invalidate();
                             loginFailure(res, frontendUrl);
                         }))
