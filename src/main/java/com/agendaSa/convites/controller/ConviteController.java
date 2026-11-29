@@ -18,6 +18,8 @@ public class ConviteController {
     private final UsuarioRepository usuarios;
     @org.springframework.beans.factory.annotation.Value("${app.frontend-url}")
     private String frontendUrl;
+    @org.springframework.beans.factory.annotation.Value("${app.convites.base-url}")
+    private String publicBackendUrl;
 
     public ConviteController(ConviteService service, UsuarioRepository usuarios) {
         this.service = service; this.usuarios = usuarios;
@@ -56,6 +58,9 @@ public class ConviteController {
         request.getSession().setAttribute(SecurityConfig.CONVITE_PENDENTE, hash);
         response.setHeader("Cache-Control", "no-store");
         response.setHeader("Referrer-Policy", "no-referrer");
-        response.sendRedirect("/oauth2/authorization/google");
+        // Keep invitation and OAuth session cookies on the configured public origin.
+        response.sendRedirect(org.springframework.web.util.UriComponentsBuilder.fromUriString(publicBackendUrl)
+                .replacePath("/oauth2/authorization/google").replaceQuery(null).fragment(null)
+                .build().toUriString());
     }
 }

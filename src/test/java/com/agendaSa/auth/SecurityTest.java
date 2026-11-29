@@ -37,7 +37,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 @ExtendWith(SpringExtension.class)
 @WebAppConfiguration
 @ContextConfiguration(classes = SecurityTest.Config.class)
-@TestPropertySource(properties = {"app.frontend-url=http://localhost:5173", "app.cors.allowed-origins=http://localhost:5173"})
+@TestPropertySource(properties = {"app.frontend-url=http://localhost:5173", "app.cors.allowed-origins=http://localhost:5173", "app.convites.base-url=http://localhost:8080"})
 class SecurityTest {
     @org.springframework.boot.test.context.TestConfiguration(proxyBeanMethods = false) @EnableWebSecurity @EnableWebMvc
     @Import({SecurityConfig.class, AuthController.class, ConviteController.class,

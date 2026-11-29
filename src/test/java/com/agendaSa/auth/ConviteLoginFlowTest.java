@@ -54,7 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ExtendWith(SpringExtension.class)
 @WebAppConfiguration
 @ContextConfiguration(classes = ConviteLoginFlowTest.Config.class)
-@TestPropertySource(properties = {"app.frontend-url=https://agenda.example", "app.cors.allowed-origins=https://agenda.example"})
+@TestPropertySource(properties = {"app.frontend-url=https://agenda.example", "app.cors.allowed-origins=https://agenda.example", "app.convites.base-url=https://agenda.example"})
 class ConviteLoginFlowTest {
     private static final String TOKEN = "A".repeat(43);
     private static final String HASH = "fictitious-invitation-hash";
@@ -127,7 +127,7 @@ class ConviteLoginFlowTest {
     private Attempt begin(boolean invitation) throws Exception {
         MockHttpSession session = new MockHttpSession();
         if (invitation) mvc.perform(https("/convite/" + TOKEN).session(session))
-                .andExpect(redirectedUrl("/oauth2/authorization/google"));
+                .andExpect(redirectedUrl("https://agenda.example/oauth2/authorization/google"));
         var start = mvc.perform(https("/oauth2/authorization/google").session(session))
                 .andExpect(status().is3xxRedirection()).andReturn();
         String query = URI.create(start.getResponse().getRedirectedUrl()).getRawQuery();
