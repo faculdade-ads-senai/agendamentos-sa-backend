@@ -13,7 +13,15 @@ Contrato vigente: REST 1.6.1, perfis ADMIN/MEDICO/PACIENTE, Google OIDC, sessão
 
 A execução `mvn package` desta entrega terminou com 161 testes encontrados: 158 aprovados, 3 opcionais ignorados, zero falhas e zero erros. Os relatórios Surefire e logs de execução ficam em `target/`, ignorado pelo Git. Testes de integração usam PostgreSQL temporário, dados fictícios e gateway Google simulado; não comprovam consentimento ou sincronização em conta real.
 
-A migração V12 é aditiva e será aplicada pelo Flyway na próxima inicialização do ambiente que ainda não a possui. O banco existente não foi recriado para esta entrega. O frontend implementa o painel e o PWA do paciente; publicação HTTPS, roteiro de hospedagem e aceite com Google/dispositivos reais permanecem pendentes. O fluxo de login, os callbacks e o consentimento separado do Calendar continuam os mesmos.
+A migração V12 é aditiva e será aplicada pelo Flyway na próxima inicialização do ambiente que ainda não a possui. O banco existente não foi recriado para esta entrega. O frontend implementa o painel e o PWA do paciente; os arquivos e o roteiro de hospedagem estão preparados na seção abaixo, enquanto publicação HTTPS e aceite com Google/dispositivos reais permanecem pendentes. O fluxo de login, os callbacks e o consentimento separado do Calendar continuam os mesmos.
+
+## Preparação de publicação Render/Neon
+
+Foram adicionados `Dockerfile` multi-stage Java 21, `.dockerignore` restritivo, `docker/start.sh`, `render.yaml` e `deployment.env.example`. A execução usa usuário não privilegiado e a porta do Render (`PORT`), com fallback para `SERVER_PORT`/8080. Nenhum controller, fluxo de login, callback ou permissão foi reescrito. Variáveis de sessão, banco e URLs são configuradas no serviço, e o health check usa `GET /api/v1/auth/status` já existente.
+
+O Blueprint cria somente a API, inicialmente com plano free, deploy automático desativado e Calendar desabilitado; banco Neon e frontend Vercel são configurados separadamente. O plano inicial serve à validação/apresentação; operação contínua requer um plano compatível com a execução permanente dos workers. O endereço público do usuário, inclusive convites e callbacks, será o domínio fixo do frontend, com proxy para a API. O roteiro e as variáveis estão em `agendamentos-sa-docs/banco-de-dados/AMBIENTES.md`, seção Render/Vercel/Neon.
+
+Validação local da preparação: JAR compilado com testes omitidos como no estágio Docker, sintaxe POSIX e precedência de portas verificadas, Blueprint lido por parser YAML e aprovado no schema oficial Render. Docker não está instalado nesta máquina; build/execução da imagem e aceite real em nuvem permanecem pendentes. Templates preenchidos, `.env`, caches e dados locais não entram no contexto de build ou nos commits.
 
 ## Histórico — entrega de autenticação Google SSO/V5
 

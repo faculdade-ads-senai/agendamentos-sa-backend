@@ -1,0 +1,9 @@
+# Only production sources and the container entrypoint enter the build context.
+**
+!Dockerfile
+!pom.xml
+!src/
+!src/main/
+!src/main/**
+!docker/
+!docker/start.sh

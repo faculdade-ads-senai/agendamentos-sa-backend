@@ -1,0 +1,58 @@
+# This Blueprint creates only the API. PostgreSQL is configured separately in Neon.
+services:
+  - type: web
+    name: agendamentos-sa-backend
+    runtime: docker
+    branch: master
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/auth/status
+    autoDeployTrigger: "off"
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: SERVER_FORWARD_HEADERS_STRATEGY
+        value: framework
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: SESSION_COOKIE_SAME_SITE
+        value: lax
+      - key: SESSION_TIMEOUT
+        value: 30m
+      - key: INVITE_TTL
+        value: PT24H
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: MASTER_EMAIL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: BACKEND_URL
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false
+      - key: DATA_ENCRYPTION_KEY_BASE64
+        sync: false
+      - key: DATA_ENCRYPTION_KEY_VERSION
+        value: "1"
+      - key: CPF_HMAC_KEY_BASE64
+        sync: false
+      - key: DATA_ENCRYPTION_PREVIOUS_KEYS_JSON
+        value: "{}"
+      - key: GOOGLE_AGENDA_ENABLED
+        value: "false"
+      - key: GOOGLE_AGENDA_KEY_VERSION
+        value: "1"
+      - key: GOOGLE_AGENDA_PREVIOUS_KEYS_JSON
+        value: "{}"

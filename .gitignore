@@ -37,3 +37,8 @@ build/
 !.env.example
 # Cache local de execução dos testes
 .maven-local/
+
+# Filled deployment templates remain private.
+deployment.env
+deployment.env.*
+!deployment.env.example
